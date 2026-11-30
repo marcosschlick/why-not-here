@@ -1,29 +1,26 @@
 import { useState } from "react";
-import type { MapData, SystemConfig } from "../types";
+import type { SystemConfig } from "../types";
 import {
   configuredValidationScope,
   formatReductionMethod,
   formatValidationScope,
 } from "../utils/formatters";
 import { useI18n } from "../i18n";
-import { LocalizedMapPreview } from "./LocalizedMapPreview";
 
 interface SolverConfigBadgesProps {
   config?: SystemConfig | null;
   mapImageUrl?: string;
-  mapData?: MapData | null;
   cacheKey: number;
   onSelectMap: (imageUrl: string) => void;
 }
 
 function SolverMapPreview({
   mapImageUrl,
-  mapData,
   cacheKey,
   onSelectMap,
 }: Required<Pick<SolverConfigBadgesProps, "mapImageUrl">> &
-  Pick<SolverConfigBadgesProps, "cacheKey" | "onSelectMap" | "mapData">) {
-  const { language, t } = useI18n();
+  Pick<SolverConfigBadgesProps, "cacheKey" | "onSelectMap">) {
+  const { t } = useI18n();
   const [isLoaded, setIsLoaded] = useState(false);
   const fullUrl = mapImageUrl.includes("?")
     ? `${mapImageUrl}&t=${cacheKey}`
@@ -44,19 +41,12 @@ function SolverMapPreview({
       aria-label={t("Open base map")}
     >
       <span className="solver-map-preview-label">{t("Base map")}</span>
-      {language === "pt-BR" && mapData ? (
-        <LocalizedMapPreview
-          view={{ mapData }}
-          className="solver-map-preview-canvas"
-        />
-      ) : (
-        <img
-          src={fullUrl}
-          alt={t("Base map")}
-          className={`solver-map-preview-image ${isLoaded ? "is-loaded" : ""}`}
-          onLoad={() => setIsLoaded(true)}
-        />
-      )}
+      <img
+        src={fullUrl}
+        alt={t("Base map")}
+        className={`solver-map-preview-image ${isLoaded ? "is-loaded" : ""}`}
+        onLoad={() => setIsLoaded(true)}
+      />
     </div>
   );
 }
@@ -64,11 +54,10 @@ function SolverMapPreview({
 export function SolverConfigBadges({
   config,
   mapImageUrl,
-  mapData,
   cacheKey,
   onSelectMap,
 }: SolverConfigBadgesProps) {
-  const { language, t, n } = useI18n();
+  const { t, n } = useI18n();
   if (!config) return null;
 
   const reductionLabel = t(
@@ -149,11 +138,10 @@ export function SolverConfigBadges({
         </div>
       </div>
 
-      {mapImageUrl && (language !== "pt-BR" || mapData) && (
+      {mapImageUrl && (
         <SolverMapPreview
           key={`${mapImageUrl}-${cacheKey}`}
           mapImageUrl={mapImageUrl}
-          mapData={mapData}
           cacheKey={cacheKey}
           onSelectMap={onSelectMap}
         />
