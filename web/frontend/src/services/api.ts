@@ -215,7 +215,7 @@ export async function planScenarioConfigurations(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      config: { ...config, ISP_MODEL: "NORMAL" },
+      config,
       benchmark,
       purpose,
     }),

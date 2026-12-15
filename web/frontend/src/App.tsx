@@ -249,7 +249,6 @@ export function App() {
         imported,
         imported.user_path,
         workflowMode,
-        imported.execution?.benchmark_member,
       );
       if (items.length > 1) {
         setQueue(items);
@@ -299,7 +298,6 @@ export function App() {
             imported,
             imported.user_path,
             workflowMode,
-            imported.execution?.benchmark_member,
           )),
         );
       } catch (error) {
@@ -1330,11 +1328,8 @@ export function App() {
                                             width: n(item.config.MAP_W),
                                             suffix:
                                               item.groupKind === "benchmark"
-                                                ? t(" · 17 scenarios")
-                                                : item.groupKind ===
-                                                    "comparison"
-                                                  ? t(" · 3 scenarios")
-                                                  : "",
+                                                ? t(" · 16 scenarios")
+                                                : "",
                                           },
                                         )}
                                   </span>

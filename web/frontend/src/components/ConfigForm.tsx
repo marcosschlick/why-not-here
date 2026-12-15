@@ -81,8 +81,13 @@ export function ConfigForm({
   const [connectivity, setConnectivity] = useState<number>(
     initialConfig?.CONNECTIVITY ?? 8,
   );
+  const [ispModel, setIspModel] = useState<"NORMAL" | "BRANDAO">(
+    initialConfig?.ISP_MODEL ?? "NORMAL",
+  );
   const [reductionMethod, setReductionMethod] = useState<string>(
-    initialConfig?.DEFAULT_REDUCTION_METHOD ?? "NONE",
+    initialConfig?.ISP_MODEL === "BRANDAO"
+      ? "NONE"
+      : (initialConfig?.DEFAULT_REDUCTION_METHOD ?? "NONE"),
   );
   const [useIncremental, setUseIncremental] = useState<boolean>(
     initialConfig?.USE_INCREMENTAL_SOLVER ?? false,
@@ -97,8 +102,18 @@ export function ConfigForm({
     initialConfig?.ISP_TIME_BUDGET_SEC ?? 1800,
   );
   const [incrementalAstarScope, setIncrementalAstarScope] = useState<string>(
-    initialConfig?.INCREMENTAL_ASTAR_SCOPE ?? "GLOBAL",
+    initialConfig?.ISP_MODEL === "BRANDAO"
+      ? "GLOBAL"
+      : (initialConfig?.INCREMENTAL_ASTAR_SCOPE ?? "GLOBAL"),
   );
+  const isBrandao = ispModel === "BRANDAO";
+  function handleIspModelChange(nextModel: "NORMAL" | "BRANDAO") {
+    setIspModel(nextModel);
+    if (nextModel === "BRANDAO") {
+      setReductionMethod("NONE");
+      setIncrementalAstarScope("GLOBAL");
+    }
+  }
   const [mapSeed, setMapSeed] = useState<number>(
     initialConfig?.MAP_DEFAULT_SEED ?? 42,
   );
@@ -123,13 +138,13 @@ export function ConfigForm({
       MAP_W: Number(mapW),
       CELL_SIZE: 1,
       CONNECTIVITY: Number(connectivity),
-      DEFAULT_REDUCTION_METHOD: reductionMethod,
+      DEFAULT_REDUCTION_METHOD: isBrandao ? "NONE" : reductionMethod,
       USE_INCREMENTAL_SOLVER: useIncremental,
       MAP_DEFAULT_SEED: Number(mapSeed),
       DEFAULT_SOLVER: solver,
       ISP_TIME_BUDGET_SEC: Number(timeBudget),
-      ISP_MODEL: "NORMAL",
-      INCREMENTAL_ASTAR_SCOPE: incrementalAstarScope,
+      ISP_MODEL: ispModel,
+      INCREMENTAL_ASTAR_SCOPE: isBrandao ? "GLOBAL" : incrementalAstarScope,
     };
   }
   const draftRef = useRef<SystemConfig | null>(null);
@@ -295,6 +310,43 @@ export function ConfigForm({
           <div className="config-strategy-grid">
             <div className="strategy-column">
               <div className="form-group">
+                <label htmlFor="ispModel">
+                  <span>{t("ISP Model")}</span>
+                  <span className="form-group-hint">
+                    {t("Cost and intervention model")}
+                  </span>
+                </label>
+                <select
+                  id="ispModel"
+                  aria-describedby="isp-model-description"
+                  disabled={benchmark}
+                  value={ispModel}
+                  onChange={(e) =>
+                    handleIspModelChange(e.target.value as "NORMAL" | "BRANDAO")
+                  }
+                >
+                  <option value="NORMAL">{t("Normal")}</option>
+                  <option value="BRANDAO">{t("Brandao-like")}</option>
+                </select>
+                <span
+                  id="isp-model-description"
+                  className="benchmark-description"
+                >
+                  {benchmark
+                    ? t("Benchmark runs both Normal and Brandao-like scenarios.")
+                    : isBrandao
+                      ? t(
+                          "Two-class 1:8 terrain-assignment model without slope effects; requires None reduction and Global A*.",
+                        )
+                      : t(
+                          "Full traversal model with cell openings, slopes, and speed limits.",
+                        )}
+                </span>
+              </div>
+            </div>
+
+            <div className="strategy-column">
+              <div className="form-group">
                 <label htmlFor="reductionMethod">
                   <span>{t("Graph Reduction")}</span>
                   <span className="form-group-hint">
@@ -304,7 +356,7 @@ export function ConfigForm({
                 <select
                   id="reductionMethod"
                   aria-describedby="reduction-description"
-                  disabled={benchmark}
+                  disabled={benchmark || isBrandao}
                   value={reductionMethod}
                   onChange={(e) => setReductionMethod(e.target.value)}
                 >
@@ -324,7 +376,9 @@ export function ConfigForm({
                   id="reduction-description"
                   className="benchmark-description"
                 >
-                  {t(reductionDescriptions[reductionMethod])}
+                  {isBrandao
+                    ? t("Brandao-like requires no graph reduction (None).")
+                    : t(reductionDescriptions[reductionMethod])}
                 </span>
               </div>
             </div>
@@ -362,9 +416,7 @@ export function ConfigForm({
                   id="incremental-description"
                   className="benchmark-description"
                 >
-                  {t(
-                    "Incremental + None runs three scenarios per map and route outside benchmark.",
-                  )}
+                  {t("Runs one scenario per map and route outside benchmark.")}
                 </span>
               </div>
             </div>
@@ -384,7 +436,10 @@ export function ConfigForm({
                     setIncrementalAstarScope(event.target.value)
                   }
                   disabled={
-                    benchmark || !useIncremental || reductionMethod === "NONE"
+                    benchmark ||
+                    isBrandao ||
+                    !useIncremental ||
+                    reductionMethod === "NONE"
                   }
                 >
                   <option value="GLOBAL">{t("Global Grid")}</option>
@@ -396,13 +451,19 @@ export function ConfigForm({
                 >
                   {benchmark
                     ? t(
-                        "Benchmark runs both scopes; None uses global search for both.",
+                        "Benchmark runs both scopes for reduced graphs; None uses global search only.",
                       )
-                    : incrementalAstarScope === "SUBGRAPH"
+                    : isBrandao
                       ? t(
-                          "Searches the subgraph and validates optimal candidates on the full grid.",
+                          "Brandao-like incremental solver always uses global A* search.",
                         )
-                      : t("Searches for competing paths across the full grid.")}
+                      : incrementalAstarScope === "SUBGRAPH"
+                        ? t(
+                            "Searches the subgraph and validates optimal candidates on the full grid.",
+                          )
+                        : t(
+                            "Searches for competing paths across the full grid.",
+                          )}
                 </span>
               </div>
             </div>
@@ -411,7 +472,7 @@ export function ConfigForm({
                 <label htmlFor="benchmarkToggle">
                   <span>{t("Benchmark")}</span>
                   <span className="form-group-hint">
-                    {t("17 scenarios per map")}
+                    {t("16 scenarios per map")}
                   </span>
                 </label>
                 <div className="toggle-container">
@@ -440,10 +501,10 @@ export function ConfigForm({
                 >
                   {workflowMode === "create"
                     ? t(
-                        "Saves fifteen normal configurations per map; execution adds both Brandao scenarios.",
+                        "Saves sixteen configurations per map: fourteen normal and two Brandao.",
                       )
                     : t(
-                        "Runs fifteen normal combinations plus Brandao monolithic and incremental without reduction.",
+                        "Runs fourteen normal combinations plus Brandao monolithic and incremental without reduction.",
                       )}
                 </span>
               </div>

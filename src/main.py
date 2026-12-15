@@ -14,21 +14,60 @@ from src.pipeline.generate_map import generate_map
 from src.pipeline.run_isp import run_isp
 
 
-def run_configuration(path: str) -> bool:
+def run_configuration(path: str, isp_model: str | None = None) -> bool:
     if Path(path).expanduser().is_dir():
+        if isp_model is not None:
+            raise ValueError("--isp-model applies only to configuration files.")
         return execute_batch(path)
-    execute_experiment(load_experiment_file(path), verbose=True)
+    data = load_experiment_file(path)
+    if isp_model is not None:
+        if not isinstance(data, dict):
+            raise TypeError("Configuration payload must be a JSON object dictionary.")
+        data["ISP_MODEL"] = isp_model
+    execute_experiment(data, verbose=True)
     return True
 
 
+def _parse_cli_args(argv: list[str]) -> tuple[list[str], str | None]:
+    positional: list[str] = []
+    isp_model: str | None = None
+    index = 0
+    while index < len(argv):
+        arg = argv[index].strip()
+        if arg == "--isp-model":
+            if index + 1 >= len(argv):
+                raise ValueError("--isp-model requires a value: NORMAL or BRANDAO.")
+            isp_model = argv[index + 1].strip().upper()
+            index += 2
+        elif arg.startswith("--isp-model="):
+            isp_model = arg.split("=", 1)[1].strip().upper()
+            index += 1
+        elif arg.startswith("-"):
+            raise ValueError(f"Unknown option: {arg}")
+        else:
+            positional.append(arg)
+            index += 1
+    if isp_model is not None and isp_model not in {"NORMAL", "BRANDAO"}:
+        raise ValueError("ISP_MODEL must be one of: BRANDAO, NORMAL.")
+    return positional, isp_model
+
+
 def main():
-    if len(sys.argv) > 1:
-        arg1 = sys.argv[1].strip()
-        if arg1 == "run" and len(sys.argv) > 2:
-            config_path = sys.argv[2].strip()
-            return 0 if run_configuration(config_path) else 1
+    try:
+        positional, isp_model = _parse_cli_args(sys.argv[1:])
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    if positional:
+        arg1 = positional[0]
+        if arg1 == "run":
+            if len(positional) < 2:
+                print("Error: 'run' requires a configuration file or batch directory.")
+                return 1
+            return 0 if run_configuration(positional[1], isp_model=isp_model) else 1
         if arg1.endswith(".json") or Path(arg1).expanduser().exists():
-            return 0 if run_configuration(arg1) else 1
+            return 0 if run_configuration(arg1, isp_model=isp_model) else 1
         choice = arg1
     else:
         print("Select run mode:")
@@ -54,7 +93,7 @@ def main():
             print("Error: Configuration file path cannot be empty.")
             return
         try:
-            return 0 if run_configuration(filepath) else 1
+            return 0 if run_configuration(filepath, isp_model=isp_model) else 1
         except (OSError, RuntimeError, TypeError, ValueError, KeyError) as exc:
             print(f"Error executing experiment: {exc}")
     elif choice in ("0", "q", "exit"):

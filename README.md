@@ -85,36 +85,43 @@ artifacts; execution persists the displayed map in a fresh folder. Import JSON
 using the browser file picker. Old configurations and API calls containing
 removed name or destination options must be recreated in the current format.
 
-Enable **Benchmark** to run seventeen scenarios per map: five normal
-monolithic combinations and ten incremental combinations (with `SUBGRAPH` and
-`GLOBAL` scopes) across `NONE`, `PATH_ONLY`, `SPARSIFIED`, `BBOX`,
-and `FLOODFILL`, followed by Brandao monolithic and incremental, both without
-reduction. Outside the full benchmark, configuring normal incremental with
-`NONE` automatically runs the normal scenario plus both Brandao strategies on
-the same source map, endpoints and alternative route. Other individual settings
-run only their normal scenario. There is no manual traversal-model selector.
+Enable **Benchmark** to run sixteen scenarios per map: five normal
+monolithic combinations and nine incremental combinations (`GLOBAL` only for
+`NONE`, and both `SUBGRAPH` and `GLOBAL` scopes across `PATH_ONLY`,
+`SPARSIFIED`, `BBOX`, and `FLOODFILL`), followed by Brandao monolithic and
+incremental, both without reduction and with `GLOBAL` scope. Outside the full
+benchmark, any individual configuration runs once for its selected settings.
+You can explicitly choose `ISP Model` (`Normal` or `Brandao-like`) in the Web
+interface, in JSON configuration files, or via CLI (`--isp-model`). Selecting
+`Brandao-like` requires `NONE` graph reduction and `GLOBAL` incremental A\* scope
+(locked automatically in the Web UI).
 
-Configuration files contain only normal scenarios. An individual configuration
-saves one file; a full benchmark saves fifteen normal files per map. Importing
-or executing a normal incremental/`NONE` file generates the trio automatically,
-including `python -B src/main.py run configuration.json`. Brandao remains an
-internal, separately recorded model with fast/slow 1:8 costs and no slope effects.
-Its time differences from normal scenarios cannot be attributed solely to solver
-strategy. No legacy conversion or deduplication is applied.
+Configuration files support both `NORMAL` and `BRANDAO` scenarios. An
+individual configuration saves one file; a full benchmark saves sixteen files
+per map (fourteen normal and two Brandao). Importing or executing a saved
+configuration runs that scenario directly, including
+`python -B src/main.py run configuration.json` (with optional
+`--isp-model NORMAL|BRANDAO` override). Brandao remains a separately recorded
+model with fast/slow 1:8 costs and no slope effects. Its time differences from
+normal scenarios cannot be attributed solely to solver strategy. No legacy
+conversion or deduplication is applied.
 
 Run configurations saved in the simulation screen from the project root:
 
 ```bash
 python -B src/main.py run configurations/experiment-example.json
+python -B src/main.py run configurations/experiment-example.json --isp-model BRANDAO
 python -B src/main.py run configurations/batch-example
 python -B src/main.py run configurations/batch-benchmark-example
 ```
 
-The first command runs one configuration. The second runs every JSON directly
-inside a saved batch directory. The third runs a batch saved with Benchmark
-enabled: its fifteen normal configurations per map expand to seventeen
-executions. Choose Benchmark before saving in the web interface; the CLI does
-not add it to ordinary configurations. Batch results are grouped under a new
+The first command runs one configuration using its saved `ISP_MODEL`. The
+second overrides `ISP_MODEL` for that single configuration file (`NORMAL` or
+`BRANDAO`). The third runs every JSON directly inside a saved batch directory.
+The fourth runs a batch saved with Benchmark enabled: each saved file executes
+its own scenario (sixteen executions per map for newly saved benchmarks).
+Choose Benchmark before saving in the web interface; the CLI does not add it to
+ordinary configurations. Batch results are grouped under a new
 `results/batch-*` directory, and `batch.json` identifies each source file,
 scenario, output directory and execution error. Processing continues after
 individual failures, and the CLI returns a nonzero status if any execution fails.

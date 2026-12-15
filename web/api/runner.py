@@ -46,7 +46,7 @@ class PipelineRunner:
     def start(self, runs: int) -> None:
         if not self.execution_lock.acquire(blocking=False):
             raise RuntimeError("Pipeline execution already in progress.")
-        parameters = {**get_experiment_configurations(), "ISP_MODEL": "NORMAL"}
+        parameters = get_experiment_configurations()
         output_dirs: list[Path] = []
         batch_directory = None
         try:

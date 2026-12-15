@@ -230,6 +230,11 @@ export function QueuePanel({
                 ) : (
                   <>
                     <span className="param-tag">
+                      {item.config.ISP_MODEL === "BRANDAO"
+                        ? t("Brandao-like")
+                        : t("Normal")}
+                    </span>
+                    <span className="param-tag">
                       {t("Reduction:")}{" "}
                       {t(
                         formatReductionMethod(

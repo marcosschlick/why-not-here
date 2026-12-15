@@ -129,6 +129,12 @@ def _validate_configuration(candidate: dict[str, Any]) -> dict[str, Any]:
         and candidate["DEFAULT_REDUCTION_METHOD"] != "NONE"
     ):
         raise ValueError("Brandao requires graph reduction NONE.")
+    if (
+        candidate["ISP_MODEL"] == "BRANDAO"
+        and bool(candidate["USE_INCREMENTAL_SOLVER"])
+        and candidate["INCREMENTAL_ASTAR_SCOPE"] != "GLOBAL"
+    ):
+        raise ValueError("Brandao incremental requires A* scope GLOBAL.")
 
     positive_float_keys = (
         "CELL_SIZE",
@@ -359,45 +365,40 @@ def expand_scenario_configurations(
     resolved = _build_configuration_candidate(
         parameters, base=copy.deepcopy(DEFAULT_CONFIGURATIONS)
     )
-    if resolved["ISP_MODEL"] != "NORMAL":
-        raise ValueError("Experiment configurations must describe a normal scenario.")
-    normal = {key: copy.deepcopy(resolved[key]) for key in EXPERIMENT_CONFIG_REGISTRY}
-    normal["MAP_PROFILE_VERSION"] = config.MAP_PROFILE_VERSION
-    normal["NORMAL_MODEL_VERSION"] = config.NORMAL_MODEL_VERSION
+    base = {key: copy.deepcopy(resolved[key]) for key in EXPERIMENT_CONFIG_REGISTRY}
+    base["MAP_PROFILE_VERSION"] = config.MAP_PROFILE_VERSION
+    base["NORMAL_MODEL_VERSION"] = config.NORMAL_MODEL_VERSION
+    if not benchmark:
+        return [copy.deepcopy(base)]
     scenarios = []
-    if benchmark:
-        for incremental in (False, True):
-            for reduction in ("NONE", "PATH_ONLY", "SPARSIFIED", "BBOX", "FLOODFILL"):
-                for scope in (
-                    ("SUBGRAPH", "GLOBAL")
-                    if incremental
-                    else (normal["INCREMENTAL_ASTAR_SCOPE"],)
-                ):
-                    scenarios.append(
-                        {
-                            **copy.deepcopy(normal),
-                            "USE_INCREMENTAL_SOLVER": incremental,
-                            "DEFAULT_REDUCTION_METHOD": reduction,
-                            "INCREMENTAL_ASTAR_SCOPE": scope,
-                        }
-                    )
-    else:
-        scenarios.append(copy.deepcopy(normal))
-    include_brandao = benchmark or (
-        normal["USE_INCREMENTAL_SOLVER"]
-        and normal["DEFAULT_REDUCTION_METHOD"] == "NONE"
-    )
-    if purpose == "run" and include_brandao:
-        for incremental in (False, True):
-            scenarios.append(
-                {
-                    **copy.deepcopy(normal),
-                    "ISP_MODEL": "BRANDAO",
-                    "USE_INCREMENTAL_SOLVER": incremental,
-                    "DEFAULT_REDUCTION_METHOD": "NONE",
-                    "INCREMENTAL_ASTAR_SCOPE": "GLOBAL",
-                }
-            )
+    for incremental in (False, True):
+        for reduction in ("NONE", "PATH_ONLY", "SPARSIFIED", "BBOX", "FLOODFILL"):
+            if incremental:
+                scopes = (
+                    ("GLOBAL",) if reduction == "NONE" else ("SUBGRAPH", "GLOBAL")
+                )
+            else:
+                scopes = (base["INCREMENTAL_ASTAR_SCOPE"],)
+            for scope in scopes:
+                scenarios.append(
+                    {
+                        **copy.deepcopy(base),
+                        "ISP_MODEL": "NORMAL",
+                        "USE_INCREMENTAL_SOLVER": incremental,
+                        "DEFAULT_REDUCTION_METHOD": reduction,
+                        "INCREMENTAL_ASTAR_SCOPE": scope,
+                    }
+                )
+    for incremental in (False, True):
+        scenarios.append(
+            {
+                **copy.deepcopy(base),
+                "ISP_MODEL": "BRANDAO",
+                "USE_INCREMENTAL_SOLVER": incremental,
+                "DEFAULT_REDUCTION_METHOD": "NONE",
+                "INCREMENTAL_ASTAR_SCOPE": "GLOBAL",
+            }
+        )
     return scenarios
 
 
@@ -408,10 +409,8 @@ def build_experiment_config(
     user_path: list[tuple[int, int]] | list[list[int]] | None = None,
 ) -> dict[str, Any]:
     current_system = _build_configuration_candidate(
-        {"ISP_MODEL": "NORMAL", **(config_dict or {})}, base=get_all_configurations()
+        config_dict or {}, base=get_all_configurations()
     )
-    if current_system["ISP_MODEL"] != "NORMAL":
-        raise ValueError("Only normal scenario configurations can be exported.")
 
     raw_start = start if start is not None else getattr(config, "START_COORD", None)
     raw_goal = goal if goal is not None else getattr(config, "GOAL_COORD", None)
@@ -592,11 +591,6 @@ def validate_experiment_config(
         key: candidate[key] for key in EXPERIMENT_CONFIG_REGISTRY if key in candidate
     }
 
-    if params["ISP_MODEL"] != "NORMAL":
-        raise ValueError(
-            "Only normal scenario configuration files can be imported or executed."
-        )
-
     map_h = params["MAP_H"]
     map_w = params["MAP_W"]
 
@@ -659,10 +653,6 @@ def execute_experiment(
 ) -> list[ClosedLoopResult]:
     params, start, goal, p_user = validate_experiment_config(config_data)
     scenarios = expand_scenario_configurations(params)
-    if (config_data.get("execution") or {}).get("benchmark_member") and params[
-        "INCREMENTAL_ASTAR_SCOPE"
-    ] == "SUBGRAPH":
-        scenarios = scenarios[:1]
     apply_experiment_config(params, start=start, goal=goal)
     generated = generate_map(verbose=verbose, persist_artifacts=False)
     execution = dict(config_data.get("execution") or {})

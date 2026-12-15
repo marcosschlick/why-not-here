@@ -13,22 +13,18 @@ export async function createExperimentItems(
   mapData?: MapData,
   userPath?: [number, number][],
   purpose: "run" | "create" = "run",
-  benchmarkMember = false,
 ): Promise<QueueItem[]> {
   const group = crypto.randomUUID();
   const planned = await planScenarioConfigurations(config, benchmark, purpose);
-  const variants = !benchmark && benchmarkMember && config.INCREMENTAL_ASTAR_SCOPE === "SUBGRAPH"
-    ? planned.slice(0, 1)
-    : planned;
-  const grouped = benchmark || variants.length > 1;
-  return variants.map<QueueItem>((parameters, index) => ({
+  const grouped = benchmark || planned.length > 1;
+  return planned.map<QueueItem>((parameters, index) => ({
     id: `${group}-${index}`,
     benchmarkGroup: grouped ? group : undefined,
     groupKind: benchmark ? "benchmark" : grouped ? "comparison" : undefined,
     naming: {
       ...naming,
       benchmark: grouped,
-      benchmark_member: (benchmark || benchmarkMember) && purpose === "create",
+      benchmark_member: benchmark && purpose === "create",
       benchmark_group_id: grouped ? group : naming.benchmark_group_id,
     },
     config: parameters,
