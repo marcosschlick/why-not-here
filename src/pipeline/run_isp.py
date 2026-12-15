@@ -16,6 +16,7 @@ from src.visual.plotter import render_tactical_map
 from .artifact_names import (
     MAP_DATA_FILENAME,
     MAP_DIRECTORY_NAME,
+    PREPARED_MAP_IMAGE_FILENAME,
     RESULTS_DIRECTORY_NAME,
 )
 from .reporting import (
@@ -297,6 +298,13 @@ def run_isp(
             )
             if metrics.get("stop_reason") == "COST_MODEL_MISMATCH":
                 profile = f"{profile}; {status}"
+            if config.ISP_MODEL == "BRANDAO":
+                render_tactical_map(
+                    prepared,
+                    title="Prepared map",
+                    save_path=results / PREPARED_MAP_IMAGE_FILENAME,
+                    subtitle=profile,
+                )
             for filename, title, optimal, desired in (
                 (
                     "optimal_path.png",
