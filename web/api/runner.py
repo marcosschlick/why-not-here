@@ -43,7 +43,7 @@ class PipelineRunner:
         with self.lock:
             return self.state["running"]
 
-    def start(self, runs: int) -> None:
+    def start(self, runs: int, language: str = "en") -> None:
         if not self.execution_lock.acquire(blocking=False):
             raise RuntimeError("Pipeline execution already in progress.")
         parameters = get_experiment_configurations()
@@ -88,12 +88,17 @@ class PipelineRunner:
 
         worker_thread = threading.Thread(
             target=self._run_loop,
-            args=(output_dirs, parameters),
+            args=(output_dirs, parameters, language),
             daemon=True,
         )
         worker_thread.start()
 
-    def _run_loop(self, output_dirs: list[Path], parameters: dict[str, Any]) -> None:
+    def _run_loop(
+        self,
+        output_dirs: list[Path],
+        parameters: dict[str, Any],
+        language: str = "en",
+    ) -> None:
         try:
             apply_experiment_config({}, start=None, goal=None)
             scenarios = expand_scenario_configurations(parameters)
@@ -122,7 +127,7 @@ class PipelineRunner:
                         self.state["status"] = f"Running {order} of {len(output_dirs)}"
                     apply_experiment_config(scenario, start=start, goal=goal)
                     set_output_directory(output_dir)
-                    persist_map(grid, start=start, goal=goal)
+                    persist_map(grid, start=start, goal=goal, language=language)
                     with self.lock:
                         self.state["output_dirs"].append(str(output_dir))
                     result = run_isp(
@@ -136,6 +141,7 @@ class PipelineRunner:
                             "benchmark_group_id": group_id,
                             "map_generation_sec": generation_sec,
                         },
+                        language=language,
                     )
                     record = serialize_result(result)
                     with self.lock:

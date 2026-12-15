@@ -1,3 +1,5 @@
+import textwrap
+
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 from matplotlib import patheffects
@@ -5,6 +7,7 @@ from matplotlib.legend_handler import HandlerBase
 from matplotlib.lines import Line2D
 
 from ..grid import Grid
+from ..incremental.explanation import TERRAIN_NAMES, presentation_text
 from ..isp import SemanticModifications
 from .style import (
     BRANDAO_BLOCKED_COLOR,
@@ -28,8 +31,8 @@ from .style import (
 
 
 class SharedRouteHandle(Line2D):
-    def __init__(self) -> None:
-        super().__init__([], [], label="Shared section")
+    def __init__(self, label: str) -> None:
+        super().__init__([], [], label=label)
 
 
 class SharedRouteHandler(HandlerBase):
@@ -210,6 +213,23 @@ class SpeedHandler(HandlerBase):
         ]
 
 
+def _terrain_label(name: str, speed: float, grid: Grid, language: str) -> str:
+    if grid.isp_model == "BRANDAO" and name in {"GRASS", "FOREST"}:
+        terrain_name = (
+            presentation_text(language, "fast", "rápido")
+            if name == "GRASS"
+            else presentation_text(language, "slow", "lento")
+        )
+    elif name in TERRAIN_NAMES:
+        terrain_name = TERRAIN_NAMES[name][language == "pt-BR"]
+    else:
+        terrain_name = name.lower().replace("_", " ")
+    formatted_speed = f"{speed:g}"
+    if language == "pt-BR":
+        formatted_speed = formatted_speed.replace(".", ",")
+    return textwrap.fill(f"{terrain_name} ({formatted_speed} m/s)", 38)
+
+
 def build_tactical_legend(
     ax: plt.Axes,
     grid: Grid,
@@ -217,7 +237,11 @@ def build_tactical_legend(
     show_optimal_path: bool,
     show_alternative_path: bool,
     show_endpoints: bool,
+    language: str = "en",
 ) -> None:
+    def text(en: str, pt: str) -> str:
+        return presentation_text(language, en, pt)
+
     handles = []
     section_labels = set()
 
@@ -232,7 +256,7 @@ def build_tactical_legend(
         section_labels.add(label)
 
     if show_optimal_path or show_alternative_path:
-        add_section("Routes")
+        add_section(text("Routes", "Rotas"))
         if show_optimal_path:
             handles.append(
                 Line2D(
@@ -241,7 +265,7 @@ def build_tactical_legend(
                     color=OPTIMAL_PATH_COLOR,
                     linewidth=2,
                     solid_capstyle="round",
-                    label="p* · Optimal",
+                    label=text("p* · Optimal", "p* · Ótima"),
                 )
             )
         if show_alternative_path:
@@ -253,15 +277,17 @@ def build_tactical_legend(
                         color=USER_PATH_COLOR,
                         linewidth=2,
                         solid_capstyle="round",
-                        label="p′ · Alternative",
+                        label=text("p′ · Alternative", "p′ · Alternativa"),
                     )
                 )
             )
         if show_optimal_path and show_alternative_path:
-            handles.append(SharedRouteHandle())
+            handles.append(
+                SharedRouteHandle(text("Shared section", "Trecho compartilhado"))
+            )
 
     if show_endpoints:
-        add_section("Endpoints")
+        add_section(text("Endpoints", "Início e destino"))
         handles.extend(
             (
                 Line2D(
@@ -272,7 +298,7 @@ def build_tactical_legend(
                     markersize=7,
                     markerfacecolor=START_COLOR,
                     markeredgecolor=START_EDGE_COLOR,
-                    label="Start",
+                    label=text("Start", "Início"),
                 ),
                 Line2D(
                     [],
@@ -282,16 +308,16 @@ def build_tactical_legend(
                     markersize=7,
                     markerfacecolor=GOAL_COLOR,
                     markeredgecolor=GOAL_EDGE_COLOR,
-                    label="Goal",
+                    label=text("Goal", "Destino"),
                 ),
             )
         )
 
-    add_section("Terrain")
+    add_section(text("Terrain", "Terreno"))
     handles.extend(
         mpatches.Patch(
             color=terrain_color_rgb(name, brandao=grid.isp_model == "BRANDAO"),
-            label=f"{('fast' if name == 'GRASS' else 'slow') if grid.isp_model == 'BRANDAO' and name in {'GRASS', 'FOREST'} else name.lower().replace('_', ' ')} ({speed:g} m/s)",
+            label=_terrain_label(name, speed, grid, language),
         )
         for name, speed in grid.speeds.items()
         if grid.isp_model != "BRANDAO" or name in {"GRASS", "FOREST"}
@@ -303,9 +329,9 @@ def build_tactical_legend(
             else "#777B80",
             edgecolor="#282828",
             hatch="xx",
-            label="Blocked"
+            label=text("Blocked", "Bloqueado")
             if grid.isp_model == "BRANDAO"
-            else "Obstacle (terrain shade)",
+            else text("Obstacle (terrain shade)", "Obstáculo (cor do terreno)"),
         )
     )
 
@@ -314,45 +340,50 @@ def build_tactical_legend(
             (
                 sum(target == "GRASS" for _, target in modifications.terrain_assignments),
                 MODIFICATION_TERRAIN_COLOR,
-                "Slow to fast",
+                text("Slow to fast", "Lento para rápido"),
                 ModificationDotHandle,
             ),
             (
                 sum(target == "FOREST" for _, target in modifications.terrain_assignments),
                 MODIFICATION_TERRAIN_COLOR,
-                "Fast to slow",
+                text("Fast to slow", "Rápido para lento"),
                 TerrainSlowHandle,
             ),
             (
                 len(modifications.cell_openings),
                 MODIFICATION_CELL_OPENING_COLOR,
-                "Cells made traversable",
+                text("Cells made traversable", "Células tornadas transitáveis"),
                 ModificationDotHandle,
             ),
             (
                 len(modifications.slope_adjustments),
                 MODIFICATION_SLOPE_COLOR,
-                "Directed slopes adjusted",
+                text("Directed slopes adjusted", "Inclinações direcionais ajustadas"),
                 ModificationEdgeHandle,
             ),
             (
                 len(modifications.environmental_speed_edges),
                 MODIFICATION_ENVIRONMENTAL_SPEED_COLOR,
-                "Environmental speed limit removed",
+                text(
+                    "Environmental speed limit removed",
+                    "Limite de velocidade ambiental removido",
+                ),
                 SpeedHandle,
             ),
             (
                 len(modifications.robot_capability_edges),
                 MODIFICATION_ROBOT_CAPABILITY_COLOR,
-                "Hypothetical robot capability",
+                text("Hypothetical robot capability", "Capacidade hipotética do robô"),
                 SpeedHandle,
             ),
         )
         if any(count for count, _, _, _ in changes):
-            add_section("Changes")
+            add_section(text("Changes", "Alterações"))
             for count, color, label, handle_type in changes:
                 if count:
-                    handles.append(handle_type(color, f"{label} ({count})"))
+                    handles.append(
+                        handle_type(color, textwrap.fill(f"{label} ({count})", 38))
+                    )
 
     legend = ax.legend(
         handles=handles,

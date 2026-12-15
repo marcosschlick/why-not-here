@@ -1,3 +1,4 @@
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -7,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ..grid import Grid
+from ..incremental.explanation import presentation_text
 from ..isp import SemanticModifications
 from .layers import (
     create_grid_rgb_matrix,
@@ -40,7 +42,11 @@ def render_tactical_map(
     dpi: int = 600,
     endpoints: tuple[tuple[int, int], tuple[int, int]] | None = None,
     subtitle: str | None = None,
+    language: str = "en",
 ) -> plt.Figure:
+    def text(en: str, pt: str) -> str:
+        return presentation_text(language, en, pt)
+
     target_grid = modified_grid if modified_grid is not None else grid
     layout = compute_layout(target_grid.h, target_grid.w)
 
@@ -63,10 +69,19 @@ def render_tactical_map(
     step = layout["tick_step"]
     ax.set_xticks(axis_ticks(target_grid.w, step))
     ax.set_yticks(axis_ticks(target_grid.h, step))
-    ax.set_title(title, fontsize=12, fontweight="bold", pad=24)
-    metadata = f"Grid: {target_grid.h} rows × {target_grid.w} columns"
+    metadata = text(
+        f"Grid: {target_grid.h} rows × {target_grid.w} columns",
+        f"Grade: {target_grid.h} linhas × {target_grid.w} colunas",
+    )
     if subtitle:
         metadata = f"{metadata} · {subtitle}"
+    metadata = textwrap.fill(metadata, 100)
+    ax.set_title(
+        title,
+        fontsize=12,
+        fontweight="bold",
+        pad=14 + 11 * (metadata.count("\n") + 1),
+    )
     ax.text(
         0.5,
         1.0,
@@ -77,8 +92,8 @@ def render_tactical_map(
         fontsize=8.5,
         color="#505050",
     )
-    ax.set_xlabel("Column (j)", fontsize=10)
-    ax.set_ylabel("Row (i; 0 at top)", fontsize=10)
+    ax.set_xlabel(text("Column (j)", "Coluna (j)"), fontsize=10)
+    ax.set_ylabel(text("Row (i; 0 at top)", "Linha (i; 0 no topo)"), fontsize=10)
 
     build_tactical_legend(
         ax=ax,
@@ -87,6 +102,7 @@ def render_tactical_map(
         show_optimal_path=bool(optimal_path),
         show_alternative_path=bool(user_path),
         show_endpoints=bool(optimal_path or user_path or endpoints),
+        language=language,
     )
 
     plt.tight_layout()

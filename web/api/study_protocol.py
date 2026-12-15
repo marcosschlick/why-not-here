@@ -301,7 +301,7 @@ def serialize_step(
         ]
         if language == "pt-BR":
             step["presentation"] = {
-                "justification": saved_scenario_justification(data, group)
+                "justification": saved_scenario_justification(data, group, language)
             }
         step["scenario"]["route_order"] = order
         if group == "contrastive_visual":

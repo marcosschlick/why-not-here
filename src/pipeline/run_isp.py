@@ -6,7 +6,11 @@ from uuid import uuid4
 from src import config
 from src.grid.grid import Grid
 from src.incremental import ClosedLoopResult, ISPValidator, solve_closed_loop
-from src.incremental.explanation import generate_explanation_text, precheck_presentation
+from src.incremental.explanation import (
+    generate_explanation_text,
+    precheck_presentation,
+    presentation_text,
+)
 from src.isp.budget import ScenarioBudget, ScenarioDeadlineExceeded
 from src.isp.profile import prepare_scenario_grid
 from src.pipeline.storage import get_output_directory
@@ -34,19 +38,41 @@ from .utils import (
 )
 
 
-def format_artifact_status(result: ClosedLoopResult) -> str:
+def format_artifact_status(result: ClosedLoopResult, language: str = "en") -> str:
     if result.metrics.get("stop_reason") == "COST_MODEL_MISMATCH":
-        return f"Execution error: modeled and applied costs differ; physical validation: {result.metrics.get('validation_status')}"
+        validation_status = result.metrics.get("validation_status")
+        return presentation_text(
+            language,
+            f"Execution error: modeled and applied costs differ; physical validation: {validation_status}",
+            f"Erro de execução: custos modelados e aplicados diferem; validação física: {validation_status}",
+        )
     objective = (
-        "weighted intervention cost"
+        presentation_text(
+            language, "weighted intervention cost", "custo ponderado de intervenções"
+        )
         if result.metrics.get("model") == "BRANDAO"
-        else "intervention count"
+        else presentation_text(
+            language, "intervention count", "número de intervenções"
+        )
     )
     if result.metrics.get("objective_certified"):
-        return f"Global path validated; minimum {objective} certified in the declared domain"
+        return presentation_text(
+            language,
+            f"Global path validated; minimum {objective} certified in the declared domain",
+            f"Caminho global validado; mínimo de {objective} certificado no domínio declarado",
+        )
     if result.success:
-        return f"Global path validated; minimum {objective} not certified"
-    return f"Candidate not globally validated ({result.metrics.get('stop_reason', result.solver_status)})"
+        return presentation_text(
+            language,
+            f"Global path validated; minimum {objective} not certified",
+            f"Caminho global validado; mínimo de {objective} não certificado",
+        )
+    reason = result.metrics.get("stop_reason", result.solver_status)
+    return presentation_text(
+        language,
+        f"Candidate not globally validated ({reason})",
+        f"Candidato não validado globalmente ({reason})",
+    )
 
 
 def grid_response(grid: Grid) -> dict:
@@ -70,6 +96,7 @@ def run_isp(
     goal=None,
     grid: Grid | None = None,
     metadata: dict | None = None,
+    language: str = "en",
 ) -> ClosedLoopResult:
     output = get_project_path(get_output_directory())
     source = (
@@ -290,32 +317,56 @@ def run_isp(
                 else prepared
             )
             target.save(results / "candidate_map.json")
-            status = format_artifact_status(result)
+            status = format_artifact_status(result, language)
             profile = (
-                "Brandao adaptation: fast/slow 1:8, fixed obstacles, no slope effects"
+                presentation_text(
+                    language,
+                    "Brandao adaptation: fast/slow 1:8, fixed obstacles, no slope effects",
+                    "Adaptação de Brandão: rápido/lento 1:8, obstáculos fixos, sem efeitos de inclinação",
+                )
                 if config.ISP_MODEL == "BRANDAO"
-                else "Normal traversal model"
+                else presentation_text(
+                    language, "Normal traversal model", "Modelo de travessia normal"
+                )
             )
             if metrics.get("stop_reason") == "COST_MODEL_MISMATCH":
                 profile = f"{profile}; {status}"
             if config.ISP_MODEL == "BRANDAO":
                 render_tactical_map(
                     prepared,
-                    title="Prepared map",
+                    title=presentation_text(language, "Prepared map", "Mapa preparado"),
                     save_path=results / PREPARED_MAP_IMAGE_FILENAME,
                     subtitle=profile,
+                    language=language,
                 )
             for filename, title, optimal, desired in (
                 (
                     "optimal_path.png",
-                    "Prepared optimal path",
+                    presentation_text(
+                        language,
+                        "Prepared optimal path",
+                        "Rota ótima no mapa preparado",
+                    ),
                     result.original_optimal_path,
                     None,
                 ),
-                ("alternative_path.png", "Prepared alternative path", None, p_user),
+                (
+                    "alternative_path.png",
+                    presentation_text(
+                        language,
+                        "Prepared alternative path",
+                        "Rota alternativa no mapa preparado",
+                    ),
+                    None,
+                    p_user,
+                ),
                 (
                     "path_comparison.png",
-                    "Prepared path comparison",
+                    presentation_text(
+                        language,
+                        "Prepared path comparison",
+                        "Comparação de rotas no mapa preparado",
+                    ),
                     result.original_optimal_path,
                     p_user,
                 ),
@@ -327,6 +378,7 @@ def run_isp(
                     title=title,
                     save_path=results / filename,
                     subtitle=profile,
+                    language=language,
                 )
             if result.modifications is not None:
                 for filename, paths in (
@@ -340,9 +392,14 @@ def run_isp(
                         modifications=result.modifications,
                         modified_grid=target,
                         endpoints=(start, goal),
-                        title="Candidate interventions",
+                        title=presentation_text(
+                            language,
+                            "Candidate interventions",
+                            "Intervenções candidatas",
+                        ),
                         subtitle=f"{profile}; {status}",
                         save_path=results / filename,
+                        language=language,
                     )
     except (ValueError, RuntimeError, OSError, MemoryError) as exc:
         metrics["artifact_error"] = str(exc)

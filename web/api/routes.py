@@ -201,7 +201,9 @@ def save_configurations_endpoint(
 
 @router.post("/config/import")
 @exclusive_pipeline
-def import_configuration_endpoint(payload: ImportConfigRequest) -> dict[str, Any]:
+def import_configuration_endpoint(
+    payload: ImportConfigRequest, lang: str | None = None
+) -> dict[str, Any]:
     raw_data = payload.model_dump(exclude_unset=True)
     try:
         params, start, goal, p_user = validate_experiment_config(raw_data)
@@ -225,6 +227,7 @@ def import_configuration_endpoint(payload: ImportConfigRequest) -> dict[str, Any
         grid = generate_map(
             verbose=False,
             persist_artifacts=payload.persist_artifacts,
+            language=lang or "en",
         )
         prepare_endpoints(grid)
         is_valid, _, invalid_message = validate_alternative_path(
@@ -283,11 +286,15 @@ def import_configuration_endpoint(payload: ImportConfigRequest) -> dict[str, Any
 
 @router.post("/map/generate")
 @exclusive_pipeline
-def generate_map_endpoint(payload: GenerateMapRequest) -> dict[str, Any]:
-    return generate_map_data(payload)
+def generate_map_endpoint(
+    payload: GenerateMapRequest, lang: str | None = None
+) -> dict[str, Any]:
+    return generate_map_data(payload, language=lang or "en")
 
 
-def generate_map_data(payload: GenerateMapRequest) -> dict[str, Any]:
+def generate_map_data(
+    payload: GenerateMapRequest, language: str = "en"
+) -> dict[str, Any]:
     persist_artifacts = payload.persist_artifacts
     updates: dict[str, Any] = payload.model_dump(exclude_unset=True, exclude_none=True)
     updates.pop("persist_artifacts", None)
@@ -316,6 +323,7 @@ def generate_map_data(payload: GenerateMapRequest) -> dict[str, Any]:
         grid = generate_map(
             verbose=False,
             persist_artifacts=persist_artifacts,
+            language=language,
         )
         start, goal = prepare_endpoints(grid)
         auto_path = create_alternative_path(grid, start, goal)
@@ -432,7 +440,7 @@ def solve_isp_data(payload: SolveISPRequest, language: str = "en") -> dict[str, 
             batch_directory=batch_directory,
         )
         set_output_directory(output_dir)
-        persist_map(grid, start=start, goal=goal)
+        persist_map(grid, start=start, goal=goal, language=language)
         result = run_isp(
             verbose=False,
             user_path=p_user,
@@ -440,6 +448,7 @@ def solve_isp_data(payload: SolveISPRequest, language: str = "en") -> dict[str, 
             goal=goal,
             grid=grid,
             metadata=payload.execution.model_dump() if payload.execution else None,
+            language=language,
         )
         if not result:
             raise HTTPException(
@@ -474,7 +483,7 @@ def solve_isp_data(payload: SolveISPRequest, language: str = "en") -> dict[str, 
             "output_dir": str(output_dir),
         }
         if language == "pt-BR":
-            response["presentation"] = build_result_presentation(result)
+            response["presentation"] = build_result_presentation(result, language)
         return response
     except Exception as exc:
         with runner.lock:
@@ -494,13 +503,13 @@ def solve_isp_data(payload: SolveISPRequest, language: str = "en") -> dict[str, 
 
 
 @router.post("/run")
-def execute_pipeline(payload: RunRequest) -> dict[str, Any]:
+def execute_pipeline(payload: RunRequest, lang: str | None = None) -> dict[str, Any]:
     if runner.is_running():
         raise HTTPException(
             status_code=409, detail="Pipeline execution already in progress"
         )
     try:
-        runner.start(payload.runs)
+        runner.start(payload.runs, language=lang or "en")
     except (RuntimeError, FileExistsError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
