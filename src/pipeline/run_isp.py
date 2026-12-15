@@ -18,6 +18,7 @@ from src.visual.appearance import resolve_map_appearance
 from src.visual.plotter import render_tactical_map
 
 from .artifact_names import (
+    GRAPH_REDUCTION_IMAGE_FILENAME,
     MAP_DATA_FILENAME,
     MAP_DIRECTORY_NAME,
     PREPARED_MAP_IMAGE_FILENAME,
@@ -378,6 +379,29 @@ def run_isp(
                     title=title,
                     save_path=results / filename,
                     subtitle=profile,
+                    language=language,
+                )
+            reduced = result.reduced_graph
+            if reduced is not None:
+                kept_nodes = set(reduced.nodes).union(
+                    *reduced.custom_edge_paths.values()
+                )
+                render_tactical_map(
+                    prepared,
+                    optimal_path=result.original_optimal_path,
+                    user_path=p_user,
+                    reduced_nodes=kept_nodes,
+                    title=presentation_text(
+                        language,
+                        f"Graph reduction ({reduced.method_name})",
+                        f"Redução de grafo ({reduced.method_name})",
+                    ),
+                    subtitle=presentation_text(
+                        language,
+                        f"{profile}; kept {len(reduced.nodes)} vertices and {len(reduced.edges)} edges",
+                        f"{profile}; mantidos {len(reduced.nodes)} vértices e {len(reduced.edges)} arestas",
+                    ),
+                    save_path=results / GRAPH_REDUCTION_IMAGE_FILENAME,
                     language=language,
                 )
             if result.modifications is not None:

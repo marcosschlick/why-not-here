@@ -20,6 +20,7 @@ from .style import (
     MODIFICATION_SLOPE_COLOR,
     MODIFICATION_TERRAIN_COLOR,
     OPTIMAL_PATH_COLOR,
+    REDUCTION_EXCLUDED_COLOR,
     ROUTE_WIDTH,
     START_COLOR,
     START_EDGE_COLOR,
@@ -238,6 +239,7 @@ def build_tactical_legend(
     show_alternative_path: bool,
     show_endpoints: bool,
     language: str = "en",
+    show_reduction_excluded: bool = False,
 ) -> None:
     def text(en: str, pt: str) -> str:
         return presentation_text(language, en, pt)
@@ -334,6 +336,17 @@ def build_tactical_legend(
             else text("Obstacle (terrain shade)", "Obstáculo (cor do terreno)"),
         )
     )
+
+    if show_reduction_excluded:
+        add_section(text("Graph reduction", "Redução de grafo"))
+        handles.append(
+            mpatches.Patch(
+                facecolor=REDUCTION_EXCLUDED_COLOR,
+                edgecolor="#282828",
+                linewidth=0.6,
+                label=text("Outside reduction", "Fora da redução"),
+            )
+        )
 
     if modifications is not None:
         changes = (

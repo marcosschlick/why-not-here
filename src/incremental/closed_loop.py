@@ -221,6 +221,7 @@ class ClosedLoopISPSolver:
                         alternative_path,
                         method=method,
                     )
+                    result.reduced_graph = reduced
                 if start == goal and len(alternative_path) == 1:
                     last_candidate = SemanticModifications(model=full_grid.isp_model)
                     result.success = True

@@ -6,6 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import to_rgb
 
 from ..grid import Grid
 from ..incremental.explanation import presentation_text
@@ -20,6 +21,8 @@ from .legend import build_tactical_legend
 from .style import (
     MODIFICATION_EDGE_WIDTH,
     OPTIMAL_PATH_COLOR,
+    REDUCTION_EXCLUDED_BLEND,
+    REDUCTION_EXCLUDED_COLOR,
     ROUTE_WIDTH,
     USER_PATH_COLOR,
     USER_PATH_OUTLINE_COLOR,
@@ -43,6 +46,7 @@ def render_tactical_map(
     endpoints: tuple[tuple[int, int], tuple[int, int]] | None = None,
     subtitle: str | None = None,
     language: str = "en",
+    reduced_nodes: set[tuple[int, int]] | None = None,
 ) -> plt.Figure:
     def text(en: str, pt: str) -> str:
         return presentation_text(language, en, pt)
@@ -52,6 +56,16 @@ def render_tactical_map(
 
     fig, ax = plt.subplots(figsize=(9.0, 7.8), dpi=dpi)
     rgb_img = create_grid_rgb_matrix(grid)
+    if reduced_nodes is not None:
+        mask = np.ones((grid.h, grid.w), dtype=bool)
+        for row, col in reduced_nodes:
+            if 0 <= row < grid.h and 0 <= col < grid.w:
+                mask[row, col] = False
+        fade_color = np.array(to_rgb(REDUCTION_EXCLUDED_COLOR), dtype=np.float64)
+        rgb_img[mask] = (
+            rgb_img[mask] * (1.0 - REDUCTION_EXCLUDED_BLEND)
+            + fade_color * REDUCTION_EXCLUDED_BLEND
+        )
     ax.imshow(rgb_img, origin="upper", interpolation="nearest")
 
     if layout["show_grid"]:
@@ -103,6 +117,7 @@ def render_tactical_map(
         show_alternative_path=bool(user_path),
         show_endpoints=bool(optimal_path or user_path or endpoints),
         language=language,
+        show_reduction_excluded=reduced_nodes is not None,
     )
 
     plt.tight_layout()
